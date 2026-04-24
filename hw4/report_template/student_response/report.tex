@@ -1,0 +1,239 @@
+\renewcommand{\myname}{Arpita Saha} %%% PUT YOUR NAME HERE
+
+\renewcommand{\report}{
+\section*{Part 1: Fundamental Matrix, Calibration, and Triangulation}
+For Part 1, I estimated the fundamental matrix from point correspondences using the linear 8-point method. Given homogeneous image points
+\(\mathbf{x}_1 = [x_1, y_1, 1]^\top\) and \(\mathbf{x}_2 = [x_2, y_2, 1]^\top\), the epipolar constraint is
+\begin{equation}
+\label{eq:epipolar}
+\mathbf{x}_2^\top F \mathbf{x}_1 = 0.
+\end{equation}
+Stacking all matches produces a homogeneous linear system \(A\mathbf{f}=0\), where \(\mathbf{f}\) contains the nine entries of \(F\). I solve this with SVD, reshape the last right singular vector into \(3\times 3\), and then enforce the rank-2 constraint by zeroing the smallest singular value of \(F\).
+
+The normalized variant improves numerical stability by translating each point set to zero mean and scaling it so the average distance to the origin is \(\sqrt{2}\). If the normalization transforms are \(T_1\) and \(T_2\), then the denormalized matrix is
+\begin{equation}
+\label{eq:denorm}
+F = T_2^\top \tilde{F} T_1.
+\end{equation}
+In my results, the normalized estimate produced a lower epipolar residual than the unnormalized estimate, which is consistent with the improved conditioning of the linear system.
+
+For camera calibration, I used the DLT formulation with 3D-2D correspondences. Each 3D point \((X,Y,Z)\) yields two equations in the 12 unknown entries of the camera matrix \(P\). Writing the homogeneous 3D point as \(\mathbf{X}=[X,Y,Z,1]^\top\), the projection model is
+\begin{equation}
+\label{eq:projection}
+\lambda \mathbf{x} = P\mathbf{X}.
+\end{equation}
+For image point \(\mathbf{x}=[u,v,1]^\top\), one correspondence contributes
+\[
+\left[\begin{array}{cccccccccccc}
+X & Y & Z & 1 & 0 & 0 & 0 & 0 & -uX & -uY & -uZ & -u \\
+0 & 0 & 0 & 0 & X & Y & Z & 1 & -vX & -vY & -vZ & -v
+\end{array}\right]
+\mathbf{p} = \mathbf{0},
+\]
+where \(\mathbf{p}\in\mathbb{R}^{12}\) stacks entries of \(P\). Stacking all correspondences gives \(A\mathbf{p}=0\), solved by SVD using the right singular vector for the smallest singular value, then reshaped to \(3\times 4\).
+
+For triangulation, each match from the two views gives a linear system in the homogeneous 3D point \(\mathbf{X}\). Using the cross-product constraint \(\mathbf{x} \times (P\mathbf{X})=0\), I form a \(4\times 4\) system per correspondence and solve by SVD. The homogeneous solution is then converted to Euclidean coordinates by dividing by the last component. The reconstructed 3D points are evaluated using the provided reprojection MSE.
+
+\medskip
+\textbf{Numerical results (Part 1).}
+
+\textit{Fundamental matrix estimation inputs/outputs.} Input: matched 2D correspondences \((x_1,y_1,x_2,y_2)\). Output: rank-2 matrix \(F\in\mathbb{R}^{3\times 3}\) such that \(\mathbf{x}_2^\top F\mathbf{x}_1=0\). I report \(F\) from unnormalized 8-point and \(\tilde{F}\) from the normalized 8-point pipeline (after denormalization), both scaled to satisfy \(F_{33}=\tilde{F}_{33}=1\).
+
+For the \textbf{lab} pair:
+\[
+F=
+\begin{bmatrix}
+-5.3647\times 10^{-7} & 7.9070\times 10^{-6} & -1.8868\times 10^{-3}\\
+8.8397\times 10^{-6} & 1.2196\times 10^{-6} & 1.7242\times 10^{-2}\\
+-9.0783\times 10^{-4} & -2.6437\times 10^{-2} & 1
+\end{bmatrix},
+\]
+\[
+\tilde{F}=
+\begin{bmatrix}
+-1.1342\times 10^{-6} & 1.5554\times 10^{-5} & -3.8877\times 10^{-3}\\
+1.0753\times 10^{-5} & -2.6470\times 10^{-6} & 3.1268\times 10^{-2}\\
+-2.2752\times 10^{-4} & -4.2977\times 10^{-2} & 1
+\end{bmatrix}.
+\]
+Epipolar-line MSE (from \texttt{get\_residual}): unnormalized \(=6.6997\), normalized \(=0.5483\).
+
+For the \textbf{library} pair:
+\[
+F=
+\begin{bmatrix}
+1.3258\times 10^{-6} & -1.3687\times 10^{-5} & 6.8373\times 10^{-4}\\
+2.8862\times 10^{-5} & -2.7267\times 10^{-7} & -4.0970\times 10^{-2}\\
+-5.6324\times 10^{-3} & 3.7335\times 10^{-2} & 1
+\end{bmatrix},
+\]
+\[
+\tilde{F}=
+\begin{bmatrix}
+1.7116\times 10^{-7} & -3.6482\times 10^{-6} & 5.5202\times 10^{-4}\\
+2.2142\times 10^{-5} & 2.2749\times 10^{-7} & -4.1111\times 10^{-2}\\
+-5.2845\times 10^{-3} & 3.6922\times 10^{-2} & 1
+\end{bmatrix}.
+\]
+Epipolar-line MSE: unnormalized \(=0.1874\), normalized \(=0.0603\).
+
+\textit{Observation.} The normalized 8-point formulation gives lower MSE on both datasets, and the visualized epipolar lines are better aligned with corresponding points. This matches the expected numerical-stability benefit of point normalization.
+
+\textit{Camera calibration inputs/outputs.} Input: 3D points \(\{\mathbf{X}_i\}_{i=1}^N\), 2D points \(\{\mathbf{x}_i\}_{i=1}^N\). Output: projection matrix \(P\in\mathbb{R}^{3\times 4}\) minimizing algebraic reprojection constraints through DLT.
+
+For \textbf{lab}, calibrated projection matrices are
+\[
+P_1=
+\begin{bmatrix}
+-2.3246 & -0.1248 & 0.3725 & 737.81\\
+-0.2282 & -0.4845 & 2.0897 & 154.21\\
+-1.2963\times 10^{-3} & -2.0375\times 10^{-3} & 5.4335\times 10^{-4} & 1
+\end{bmatrix},
+\]
+\[
+P_2=
+\begin{bmatrix}
+-2.0522 & 1.1961 & 0.3813 & 243.01\\
+-0.4573 & -0.3002 & 2.1431 & 165.64\\
+-2.2540\times 10^{-3} & -1.0862\times 10^{-3} & 5.5188\times 10^{-4} & 1
+\end{bmatrix}.
+\]
+Using \texttt{evaluate\_points} on known 3D points, 2D reprojection MSE is: image 1 \(=18.6588\), image 2 \(=13.2402\).
+
+\textit{Triangulation evaluation.} With calibrated \(P_1,P_2\), predicted 3D points have MSE \(=0.0034\) against ground-truth lab 3D points. Reprojecting triangulated points gives 2D MSE: image 1 \(=7.0621\), image 2 \(=6.2354\).
+
+\medskip
+\textbf{Part 1 figures.}
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{../starter_code/part1/results/lab-matches.png}
+\caption{Feature matches between the two lab images.}
+\label{fig:part1-matches}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{../starter_code/part1/results/lab-F_unnorm.png}
+\caption{Epipolar lines from the unnormalized fundamental matrix estimate.}
+\label{fig:part1-f-unnorm}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{../starter_code/part1/results/lab-F_norm.png}
+\caption{Epipolar lines from the normalized fundamental matrix estimate.}
+\label{fig:part1-f-norm}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{../starter_code/part1/results/library-matches.png}
+\caption{Feature matches between the two library images.}
+\label{fig:part1-library-matches}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{../starter_code/part1/results/library-F_unnorm.png}
+\caption{Epipolar lines from the unnormalized fundamental matrix estimate on the library pair.}
+\label{fig:part1-library-f-unnorm}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{../starter_code/part1/results/library-F_norm.png}
+\caption{Epipolar lines from the normalized fundamental matrix estimate on the library pair.}
+\label{fig:part1-library-f-norm}
+\end{figure}
+
+The current starter code reports reprojection error numerically in the terminal rather than saving a dedicated reprojection image, so those values are listed above.
+
+\section*{Part 2: Affine Factorization}
+The Part 2 measurement matrix stacks tracked 2D points from many frames:
+\begin{equation}
+\label{eq:measurement}
+D =
+\begin{bmatrix}
+ x_1(1) & x_2(1) & \cdots & x_N(1) \\
+ y_1(1) & y_2(1) & \cdots & y_N(1) \\
+ \vdots & \vdots & \ddots & \vdots \\
+ x_1(M) & x_2(M) & \cdots & x_N(M) \\
+ y_1(M) & y_2(M) & \cdots & y_N(M)
+\end{bmatrix}.
+\end{equation}
+Before factorization, I subtract the centroid of each frame so that translation is removed and the centered measurement matrix can be approximated by a rank-3 factorization.
+
+\textit{Inputs and outputs for structure/motion recovery.} Let \(F\) be the number of frames and \(N\) the number of tracked points. The input measurement matrix is \(D\in\mathbb{R}^{2F\times N}\), with rows \((2i-1,2i)\) containing \((x_j(i),y_j(i))\) for frame \(i\). After centering each frame, the output of factorization is a motion matrix \(M\in\mathbb{R}^{2F\times 3}\) and a structure matrix \(S\in\mathbb{R}^{3\times N}\), satisfying \(D\approx MS\).
+
+Using SVD, the centered matrix is decomposed as
+\begin{equation}
+\label{eq:rank3}
+D \approx U_3 \Sigma_3 V_3^\top.
+\end{equation}
+I split this into motion and structure via
+\begin{equation}
+\label{eq:ms}
+M = U_3 \Sigma_3^{1/2}, \qquad S = \Sigma_3^{1/2} V_3^\top,
+\end{equation}
+so that \(D \approx MS\). This factorization is only defined up to an affine ambiguity: for any invertible \(Q\), the pair \((MQ, Q^{-1}S)\) produces the same product.
+
+Thus, before removing affine ambiguity, the recovered shape is \(S\) (visualized as \texttt{S1-*}); after metric upgrade with \(Q\), the upgraded shape is \(\hat{S}=Q^{-1}S\) (visualized as \texttt{S2-*}).
+
+To recover a metric upgrade, I solve for a symmetric matrix \(C = QQ^\top\) using orthographic constraints on each \(2\times 3\) motion block. If the two rows for frame \(i\) are \(\mathbf{a}_i\) and \(\mathbf{b}_i\), then
+\begin{equation}
+\label{eq:metric}
+\mathbf{a}_i C \mathbf{a}_i^\top = 1, \qquad
+\mathbf{b}_i C \mathbf{b}_i^\top = 1, \qquad
+\mathbf{a}_i C \mathbf{b}_i^\top = 0.
+\end{equation}
+After solving this linear system in the six unique entries of \(C\), I symmetrize it and recover \(Q\) from the eigendecomposition of \(C\).
+
+\medskip
+\textbf{Reported results for Part 2.}
+\begin{itemize}
+    \item The three views of the recovered structure before metric upgrade.
+    \item The three views of the upgraded structure after applying \(Q\).
+    \item The per-frame keypoint comparison images.
+    \item For the shown comparison frames \(1\), \(51\), and \(101\), the keypoint reprojection MSE values are \(3.7795\), \(0.6229\), and \(2.2850\), respectively.
+    \item The per-frame MSE plot.
+    \item Per-frame reconstruction MSE statistics from the script: mean \(=1.3163\), minimum \(=0.5042\), maximum \(=3.7795\), final frame \(=2.2850\).
+\end{itemize}
+
+\medskip
+\textbf{Suggested interpretation.} The centered rank-3 factorization should reveal a coherent 3D shape up to affine distortion, and the metric upgrade should make the recovered structure visually more realistic. A lower per-frame reprojection error indicates that the upgraded motion and structure better explain the tracked measurements.
+
+\section*{Part 2 Figures}
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/S1-1.png}
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/S1-2.png}
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/S1-3.png}
+\caption{Recovered structure before metric upgrade (three viewpoints).}
+\label{fig:part2-s1}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/S2-1.png}
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/S2-2.png}
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/S2-3.png}
+\caption{Recovered structure after metric upgrade (three viewpoints).}
+\label{fig:part2-s2}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/k00000001.png}
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/k00000051.png}
+\includegraphics[width=0.32\linewidth]{../starter_code/part2/results/k00000101.png}
+\caption{Representative keypoint comparison frames (first, middle, and last). Left half of each image shows observed keypoints; right half shows estimated projected keypoints. Frame-wise MSE: frame 1 = 3.7795, frame 51 = 0.6229, frame 101 = 2.2850.}
+\label{fig:part2-keypoints}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.70\linewidth]{../starter_code/part2/results/mse.png}
+\caption{Per-frame reprojection MSE over the full sequence.}
+\label{fig:part2-mse}
+\end{figure}
+}
