@@ -28,7 +28,6 @@ def plot_metrics(metrics_dict, save_path=None):
     """Plot evaluation metrics"""
     fig, axes = plt.subplots(1, 2, figsize=(12, 4))
 
-    # Video-to-Text
     v2t_metrics = metrics_dict['v2t']
     ax = axes[0]
     ax.bar(['R@1', 'R@5', 'R@10', 'MRR'],
@@ -36,7 +35,6 @@ def plot_metrics(metrics_dict, save_path=None):
     ax.set_title('Video-to-Text Retrieval')
     ax.set_ylim([0, 1])
 
-    # Text-to-Video
     t2v_metrics = metrics_dict['t2v']
     ax = axes[1]
     ax.bar(['R@1', 'R@5', 'R@10', 'MRR'],

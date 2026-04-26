@@ -1,7 +1,6 @@
-"""
-README for CLIP4Clip Reimplementation
+# CLIP4Clip Reimplementation
 
-This is a from-scratch reimplementation of CLIP4Clip for video-text retrieval.
+A from-scratch reimplementation of CLIP4Clip for video-text retrieval.
 
 ## Overview
 
@@ -85,4 +84,3 @@ metrics = evaluate_msrvtt(
 - Temporal aggregation is performed using 1D convolution
 - Features are L2-normalized for cosine similarity-based retrieval
 - All embeddings are projected to a 256-dimensional shared space
-"""

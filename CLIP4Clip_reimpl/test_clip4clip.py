@@ -39,7 +39,6 @@ class TestCLIP4Clip(unittest.TestCase):
         with torch.no_grad():
             video_features, text_features = self.model(frames, text_tokens)
 
-        # Check L2 normalization
         norms = torch.norm(video_features, dim=1)
         self.assertTrue(torch.allclose(norms, torch.ones_like(norms), atol=1e-5))
 
@@ -49,7 +48,6 @@ class TestCLIP4Clip(unittest.TestCase):
         self.assertEqual(config.num_frames, 12)
         self.assertEqual(config.batch_size, 32)
 
-        # Test save/load
         config.save("/tmp/test_config.json")
         loaded_config = Config.load("/tmp/test_config.json")
         self.assertEqual(config.to_dict(), loaded_config.to_dict())

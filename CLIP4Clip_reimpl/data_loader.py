@@ -33,7 +33,6 @@ class VideoTextDataset(Dataset):
         video_id = item['video_id']
         caption = item['caption']
 
-        # Load video frames
         frames = self._load_video(video_id)
 
         return {
@@ -47,13 +46,11 @@ class VideoTextDataset(Dataset):
         video_path = self.video_dir / f"{video_id}.mp4"
 
         if not video_path.exists():
-            # Return dummy frames if video doesn't exist
             return torch.zeros(self.num_frames, 3, *self.frame_size)
 
         cap = cv2.VideoCapture(str(video_path))
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
-        # Sample evenly across video
         frame_indices = np.linspace(0, total_frames - 1, self.num_frames, dtype=int)
 
         frames = []
@@ -69,8 +66,7 @@ class VideoTextDataset(Dataset):
 
         cap.release()
 
-        # Convert to tensor
         frames = np.array(frames, dtype=np.float32) / 255.0
-        frames = torch.from_numpy(frames).permute(0, 3, 1, 2)  # (num_frames, 3, H, W)
+        frames = torch.from_numpy(frames).permute(0, 3, 1, 2)
 
         return frames

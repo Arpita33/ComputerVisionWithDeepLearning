@@ -49,30 +49,28 @@ class CLIP4ClipModel(nn.Module):
         batch_size = frames.shape[0]
 
         # Process frames through CLIP vision encoder
-        # Reshape to (batch_size * num_frames, 3, 224, 224)
         frames_flat = frames.reshape(-1, 3, 224, 224)
         vision_outputs = self.clip_model.vision_model(frames_flat)
-        frame_features = vision_outputs.last_hidden_state[:, 0, :]  # CLS token
+        frame_features = vision_outputs.last_hidden_state[:, 0, :]
 
-        # Reshape back to (batch_size, num_frames, vision_dim)
         frame_features = frame_features.reshape(batch_size, self.num_frames, -1)
 
         # Temporal aggregation
-        frame_features = frame_features.transpose(1, 2)  # (batch, dim, frames)
+        frame_features = frame_features.transpose(1, 2)
         temporal_features = self.temporal_conv(frame_features)
-        temporal_features = temporal_features.transpose(1, 2)  # (batch, frames, dim)
+        temporal_features = temporal_features.transpose(1, 2)
 
         # Pool over temporal dimension
-        video_features = temporal_features.mean(dim=1)  # (batch_size, vision_dim)
+        video_features = temporal_features.mean(dim=1)
 
         # Process text through CLIP text encoder
         text_outputs = self.clip_model.text_model(text_tokens["input_ids"],
                                                    attention_mask=text_tokens["attention_mask"])
-        text_features = text_outputs.last_hidden_state[:, 0, :]  # CLS token
+        text_features = text_outputs.last_hidden_state[:, 0, :]
 
         # Project to shared space
-        video_proj = self.vision_proj(video_features)  # (batch_size, 256)
-        text_proj = self.text_proj(text_features)  # (batch_size, 256)
+        video_proj = self.vision_proj(video_features)
+        text_proj = self.text_proj(text_features)
 
         # Normalize
         video_proj = torch.nn.functional.normalize(video_proj, dim=1)

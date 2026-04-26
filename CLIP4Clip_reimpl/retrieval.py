@@ -16,7 +16,6 @@ class VideoRetrieval:
     def retrieve_videos(self, query_text, video_features, top_k=5):
         """Retrieve top-k videos for a text query"""
         with torch.no_grad():
-            # Encode query text
             text_tokens = self.model.tokenizer(
                 query_text, return_tensors="pt", padding=True, truncation=True
             )
@@ -24,7 +23,6 @@ class VideoRetrieval:
             _, query_features = self.model(None, text_tokens)
             query_features = query_features.cpu().numpy()
 
-        # Compute similarities
         similarities = cosine_similarity(query_features, video_features)[0]
         top_indices = np.argsort(-similarities)[:top_k]
 
@@ -37,7 +35,6 @@ class VideoRetrieval:
             query_features, _ = self.model(video_frames, None)
             query_features = query_features.cpu().numpy()
 
-        # Compute similarities
         similarities = cosine_similarity(query_features, text_features)[0]
         top_indices = np.argsort(-similarities)[:top_k]
 

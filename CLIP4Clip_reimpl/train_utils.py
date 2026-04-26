@@ -19,14 +19,11 @@ class ContrastiveLoss(nn.Module):
         video_features: (batch_size, feature_dim)
         text_features: (batch_size, feature_dim)
         """
-        # Compute similarity matrix
         logits = torch.matmul(video_features, text_features.T) / self.temperature
 
-        # Create labels (diagonal elements are correct matches)
         batch_size = video_features.shape[0]
         labels = torch.arange(batch_size, device=video_features.device)
 
-        # Loss from both directions
         loss_v2t = nn.functional.cross_entropy(logits, labels)
         loss_t2v = nn.functional.cross_entropy(logits.T, labels)
 
@@ -104,5 +101,4 @@ class Trainer:
             print(f"  Train Loss: {train_loss:.4f}")
             print(f"  Val Loss: {val_loss:.4f}")
 
-            # Save checkpoint
             torch.save(self.model.state_dict(), f"checkpoint_epoch_{epoch + 1}.pt")

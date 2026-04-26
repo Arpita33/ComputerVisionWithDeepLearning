@@ -9,7 +9,6 @@ class Config:
     """Configuration for CLIP4Clip"""
 
     def __init__(self, config_dict=None):
-        # Default values
         self.model_name = "openai/clip-vit-base-patch32"
         self.num_frames = 12
         self.frame_size = (224, 224)
@@ -20,7 +19,6 @@ class Config:
         self.num_workers = 4
         self.device = "cuda"
 
-        # Update with provided config
         if config_dict:
             self.__dict__.update(config_dict)
 
